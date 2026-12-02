@@ -10,6 +10,7 @@ iniconfig==2.0.0
 jsonschema==4.19.0
 jsonschema-specifications==2023.7.1
 packaging==23.1
+pillow==13.0.0
 pluggy==1.4.0
 pytest==8.1.1
 pytest-django==4.8.0

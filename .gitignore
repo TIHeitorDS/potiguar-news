@@ -51,3 +51,6 @@ manage.py
 
 # example database
 drf_example
+
+# Media uploads
+media/
