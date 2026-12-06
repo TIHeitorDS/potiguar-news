@@ -1,5 +1,6 @@
 asgiref==3.7.2
 attrs==23.1.0
+coverage==7.18.0
 Django==4.2.3
 djangorestframework==3.14.0
 drf-spectacular==0.26.4
@@ -10,8 +11,13 @@ iniconfig==2.0.0
 jsonschema==4.19.0
 jsonschema-specifications==2023.7.1
 packaging==23.1
+pillow==13.0.0
 pluggy==1.4.0
+pre-commit==3.7.1
+pylint==3.2.7
+pylint-django==2.6.1
 pytest==8.1.1
+pytest-cov==7.1.0
 pytest-django==4.8.0
 pytz==2023.3
 PyYAML==6.0.1
