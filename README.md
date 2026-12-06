@@ -26,6 +26,7 @@ python manage.py migrate
 # 4. Executar o servidor de desenvolvimento
 python manage.py runserver
 ```
+
 ### Windows (PowerShell)
 
 ```powershell
@@ -64,14 +65,14 @@ python manage.py runserver
 
 ## Model `News`
 
-| Campo | Tipo Django | Obrigatório | Detalhes |
-| :--- | :--- | :---: | :--- |
-| `id` | `BigAutoField` | Automático | Chave primária gerada automaticamente |
-| `published_at` | `DateTimeField` | Não* | Padrão `timezone.now` (preenchido automaticamente se omitido, mas aceita valor customizado) |
-| `title` | `CharField` | Sim | Máximo de **100** caracteres |
-| `subtitle` | `CharField` | Sim | Máximo de **110** caracteres |
-| `content` | `TextField` | Sim | Texto completo da notícia |
-| `image` | `ImageField` | Não | Opcional (`blank=True, null=True`); arquivos salvos em `media/news/` |
+| Campo          | Tipo Django     | Obrigatório | Detalhes                                                                                    |
+| :------------- | :-------------- | :---------: | :------------------------------------------------------------------------------------------ |
+| `id`           | `BigAutoField`  | Automático  | Chave primária gerada automaticamente                                                       |
+| `published_at` | `DateTimeField` |    Não\*    | Padrão `timezone.now` (preenchido automaticamente se omitido, mas aceita valor customizado) |
+| `title`        | `CharField`     |     Sim     | Máximo de **100** caracteres                                                                |
+| `subtitle`     | `CharField`     |     Sim     | Máximo de **110** caracteres                                                                |
+| `content`      | `TextField`     |     Sim     | Texto completo da notícia                                                                   |
+| `image`        | `ImageField`    |     Não     | Opcional (`blank=True, null=True`); arquivos salvos em `media/news/`                        |
 
 ---
 
@@ -79,14 +80,14 @@ python manage.py runserver
 
 URL base local: `http://127.0.0.1:8000`
 
-| Método | Endpoint | Descrição | Status de Sucesso |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/news/` | Lista todas as notícias (mais recentes primeiro) | `200 OK` |
-| `POST` | `/news/` | Cria uma nova notícia | `201 Created` |
-| `GET` | `/news/{id}/` | Retorna os detalhes de uma notícia pelo ID | `200 OK` |
-| `PUT` | `/news/{id}/` | Atualiza todos os campos obrigatórios de uma notícia | `200 OK` |
-| `PATCH` | `/news/{id}/` | Atualiza parcialmente os campos enviados | `200 OK` |
-| `DELETE` | `/news/{id}/` | Remove uma notícia pelo ID | `204 No Content` |
+| Método   | Endpoint      | Descrição                                            | Status de Sucesso |
+| :------- | :------------ | :--------------------------------------------------- | :---------------- |
+| `GET`    | `/news/`      | Lista todas as notícias (mais recentes primeiro)     | `200 OK`          |
+| `POST`   | `/news/`      | Cria uma nova notícia                                | `201 Created`     |
+| `GET`    | `/news/{id}/` | Retorna os detalhes de uma notícia pelo ID           | `200 OK`          |
+| `PUT`    | `/news/{id}/` | Atualiza todos os campos obrigatórios de uma notícia | `200 OK`          |
+| `PATCH`  | `/news/{id}/` | Atualiza parcialmente os campos enviados             | `200 OK`          |
+| `DELETE` | `/news/{id}/` | Remove uma notícia pelo ID                           | `204 No Content`  |
 
 > **Permissões**: Atualmente o `NewsViewSet` utiliza `AllowAny` (acesso público, sem exigência de autenticação).
 
@@ -155,3 +156,32 @@ Com o servidor em execução (`runserver`):
 - **Swagger UI**: `http://127.0.0.1:8000/swagger/`
 - **Schema OpenAPI**: `http://127.0.0.1:8000/schema/`
 - **Django Admin**: `http://127.0.0.1:8000/admin/`
+
+---
+
+## Pylint
+
+O `pylint` (com o plugin `pylint-django`, configurado em `.pylintrc`) verifica a qualidade e os padrões do código considerando as particularidades do Django e do Django REST Framework.
+
+O limite de linha foi definido em 88 caracteres porque esse é o padrão do `black` — assim o `pylint` não acusa erro em linhas que o próprio formatador ajustou. Pastas como `migrations`, `venv` e `.venv` são ignoradas por conterem código gerado automaticamente ou dependências externas, e avisos como docstrings obrigatórias e poucas funções públicas foram desativados porque classes do Django (`Meta`, serializers e views simples) costumam ser curtas e diretas. Já as fixtures do `pytest` foram movidas para `news/conftest.py` para evitar falsos positivos de sombreamento de variáveis nos testes sem precisar desligar essa checagem no restante do projeto.
+
+Para rodar manualmente na raiz do projeto:
+
+```bash
+pylint config news manage.py
+```
+
+---
+
+## Pre-commit
+
+O `pre-commit` (configurado em `.pre-commit-config.yaml`) roda verificações automáticas antes de cada commit para garantir que ninguém suba código fora do padrão, sem formatação ou com problemas simples como espaços sobrando, arquivos sem quebra de linha final ou chaves privadas expostas.
+
+Para formatar o código e organizar os imports, o projeto usa `black` e `isort`, com o `isort` configurado no perfil do `black` para que os dois não entrem em conflito ao quebrar linhas de import. O `pylint` também roda como hook em um ambiente isolado, por isso recebeu `pillow`, `pytest` e `pytest-django` em suas dependências adicionais para conseguir validar também o campo de imagem e os arquivos de teste sem erro de importação.
+
+Para ativar os hooks no repositório local e testar em todos os arquivos:
+
+```bash
+pre-commit install
+pre-commit run --all-files
+```

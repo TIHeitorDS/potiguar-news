@@ -21,6 +21,7 @@ repos:
     rev: 5.13.2
     hooks:
       - id: isort
+        args: ["--profile", "black"]
 
   - repo: https://github.com/pylint-dev/pylint
     rev: v3.2.7
@@ -30,4 +31,7 @@ repos:
           - Django==4.2.3
           - djangorestframework==3.14.0
           - drf-spectacular==0.26.4
+          - pillow==13.0.0
           - pylint-django==2.6.1
+          - pytest==8.1.1
+          - pytest-django==4.8.0

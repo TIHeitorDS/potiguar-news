@@ -3,26 +3,10 @@ from datetime import timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.test import APIClient
 
 from news.models import News
 
-
 pytestmark = pytest.mark.django_db
-
-
-@pytest.fixture
-def api_client():
-    return APIClient()
-
-
-@pytest.fixture
-def news_data():
-    return {
-        "title": "Notícia de teste",
-        "subtitle": "Subtítulo da notícia",
-        "content": "Conteúdo completo da notícia.",
-    }
 
 
 def test_news_string_representation_and_default_publication_date(news_data):
