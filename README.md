@@ -185,3 +185,21 @@ Para ativar os hooks no repositório local e testar em todos os arquivos:
 pre-commit install
 pre-commit run --all-files
 ```
+
+---
+
+## SonarQube
+
+O projeto usa o SonarQube Cloud (`sonarcloud.io`, configurado em `sonar-project.properties`) para inspeção contínua de bugs, vulnerabilidades e code smells. A escolha pelo SonarQube Cloud se deu por integrar diretamente com o GitHub Actions sem exigir servidor próprio, mantendo a opção de apontar para um SonarQube Server apenas definindo a variável `SONAR_HOST_URL`.
+
+Na configuração, os arquivos de teste ficam separados em `sonar.tests` e excluídos de `sonar.sources` junto com `migrations` e `.venv`, evitando que o scanner indexe o mesmo arquivo duas vezes ou avalie código gerado automaticamente. O `coverage.xml` gerado pelo `pytest-cov` alimenta a métrica de cobertura no painel, e `sonar.qualitygate.wait=true` faz a análise aguardar o resultado do Quality Gate para barrar o pipeline caso a qualidade caia.
+
+Antes de rodar no repositório, crie o projeto no SonarQube Cloud, ajuste `sonar.projectKey` e `sonar.organization` em `sonar-project.properties` e cadastre o secret `SONAR_TOKEN` no GitHub (_Settings → Secrets and variables → Actions_).
+
+---
+
+## Integração Contínua (CI)
+
+O pipeline de CI está definido em `.github/workflows/ci.yml` no GitHub Actions e roda automaticamente em `push` e `pull_request` para as branches `main` e `develop` (além de permitir disparo manual via `workflow_dispatch`), garantindo que todo código integrado passe pelas verificações antes de seguir para entrega na `main`.
+
+O workflow clona o repositório com histórico completo (`fetch-depth: 0`) para que o SonarQube consiga rastrear alterações por commit, prepara o Python 3.12 com as dependências do `requirements.txt` e executa em sequência: `pre-commit` com `pylint`, `pytest` gerando o `coverage.xml` e, por fim, o scan do SonarQube. Se qualquer etapa falhar, o workflow é interrompido imediatamente.
