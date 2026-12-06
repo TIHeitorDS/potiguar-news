@@ -13,6 +13,8 @@ packaging==23.1
 pillow==13.0.0
 pluggy==1.4.0
 pre-commit==3.7.1
+pylint==3.2.7
+pylint-django==2.6.1
 pytest==8.1.1
 pytest-django==4.8.0
 pytz==2023.3

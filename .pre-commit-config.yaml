@@ -21,3 +21,13 @@ repos:
     rev: 5.13.2
     hooks:
       - id: isort
+
+  - repo: https://github.com/pylint-dev/pylint
+    rev: v3.2.7
+    hooks:
+      - id: pylint
+        additional_dependencies:
+          - Django==4.2.3
+          - djangorestframework==3.14.0
+          - drf-spectacular==0.26.4
+          - pylint-django==2.6.1
