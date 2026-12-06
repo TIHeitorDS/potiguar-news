@@ -90,6 +90,24 @@ URL base local: `http://127.0.0.1:8000`
 
 > **Permissões**: Atualmente o `NewsViewSet` utiliza `AllowAny` (acesso público, sem exigência de autenticação).
 
+## Testes Automatizados
+
+Foi adotado o `pytest` com `pytest-django`, já configurados nas dependências e em `pytest.ini`, para validar o comportamento do projeto de forma automatizada e repetível sem depender do banco de dados local ou de um servidor em execução. Os testes ficam junto ao app `news` e exercitam o modelo e a API.
+
+A cobertura verifica a ordenação das notícias por data de publicação, a data padrão e a representação do modelo, além das operações de listagem, criação, consulta, atualização parcial/completa e remoção. Também valida campos obrigatórios e os limites de tamanho de título e subtítulo. O objetivo é detectar regressões nas regras centrais do CRUD e nas validações expostas pela API.
+
+Com as dependências instaladas, execute na raiz do projeto:
+
+```bash
+pytest
+```
+
+Para executar somente os testes do app `news`:
+
+```bash
+pytest news/tests.py
+```
+
 ### Exemplos de Requisições
 
 #### Criar notícia sem imagem (`application/json`)
