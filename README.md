@@ -1,5 +1,9 @@
 # Potiguar News
 
+[![CI](https://github.com/TIHeitorDS/potiguar-news/actions/workflows/ci.yml/badge.svg)](https://github.com/TIHeitorDS/potiguar-news/actions/workflows/ci.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=TIHeitorDS_potiguar-news&metric=alert_status)](https://sonarcloud.io/dashboard?id=TIHeitorDS_potiguar-news)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=TIHeitorDS_potiguar-news&metric=coverage)](https://sonarcloud.io/dashboard?id=TIHeitorDS_potiguar-news)
+
 ## Visão Geral
 
 Esta API disponibiliza as operações CRUD (criação, leitura, atualização e remoção) de notícias, incluindo suporte opcional a upload de imagens e documentação interativa via Swagger.
@@ -194,7 +198,8 @@ O projeto usa o SonarQube Cloud (`sonarcloud.io`, configurado em `sonar-project.
 
 Na configuração, os arquivos de teste ficam separados em `sonar.tests` e excluídos de `sonar.sources` junto com `migrations` e `.venv`, evitando que o scanner indexe o mesmo arquivo duas vezes ou avalie código gerado automaticamente. O `coverage.xml` gerado pelo `pytest-cov` alimenta a métrica de cobertura no painel, e `sonar.qualitygate.wait=true` faz a análise aguardar o resultado do Quality Gate para barrar o pipeline caso a qualidade caia.
 
-Antes de rodar no repositório, crie o projeto no SonarQube Cloud, ajuste `sonar.projectKey` e `sonar.organization` em `sonar-project.properties` e cadastre o secret `SONAR_TOKEN` no GitHub (_Settings → Secrets and variables → Actions_).
+Os resultados da análise podem ser acompanhados diretamente no [painel do projeto no SonarQube Cloud](https://sonarcloud.io/dashboard?id=TIHeitorDS_potiguar-news) (vinculado à organização `tiheitords` / chave `TIHeitorDS_potiguar-news`), autenticado no GitHub Actions via secret `SONAR_TOKEN`.
+
 
 ---
 
