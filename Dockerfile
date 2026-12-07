@@ -12,11 +12,13 @@ COPY requirements.txt /app/requirements.txt
 
 RUN python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r /app/requirements.txt
 
-COPY --chown=appuser:appuser docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
-    && chmod +x /usr/local/bin/docker-entrypoint.sh
+    && chmod 755 /usr/local/bin/docker-entrypoint.sh
 
-COPY --chown=appuser:appuser . /app
+COPY manage.py /app/manage.py
+COPY config/ /app/config/
+COPY news/ /app/news/
 
 RUN mkdir -p /app/data /app/media \
     && chown -R appuser:appuser /app/data /app/media
