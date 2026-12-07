@@ -67,11 +67,28 @@ python manage.py runserver
 
 ### Variáveis de ambiente
 
-| Variável                | Padrão                      | Descrição                                                                 |
-| :---------------------- | :-------------------------- | :------------------------------------------------------------------------ |
-| `DJANGO_SECRET_KEY`     | chave aleatória por execução | Defina um valor fixo e secreto em produção (nunca versionar)              |
-| `DJANGO_DEBUG`          | `False`                     | Use `DJANGO_DEBUG=True` apenas em desenvolvimento local                   |
-| `DJANGO_ALLOWED_HOSTS`  | `localhost,127.0.0.1,[::1]` | Lista separada por vírgulas dos hosts permitidos (ex.: IP do servidor)    |
+| Variável               | Padrão                       | Descrição                                                              |
+| :--------------------- | :--------------------------- | :--------------------------------------------------------------------- |
+| `DJANGO_SECRET_KEY`    | chave aleatória por execução | Defina um valor fixo e secreto em produção (nunca versionar)           |
+| `DJANGO_DEBUG`         | `False`                      | Use `DJANGO_DEBUG=True` apenas em desenvolvimento local                |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]`  | Lista separada por vírgulas dos hosts permitidos (ex.: IP do servidor) |
+| `DJANGO_DB_PATH`       | `db.sqlite3` na raiz         | Caminho do arquivo SQLite (no container usa `/app/data/db.sqlite3`)    |
+
+### Executando com Docker Compose
+
+```bash
+# 1. Criar arquivo de variáveis de ambiente local
+cp .env.example .env
+
+# 2. Construir a imagem e subir o container em segundo plano
+docker compose up -d --build
+
+# 3. Acompanhar status e logs
+docker compose ps
+docker compose logs -f web
+```
+
+Os dados do banco SQLite e os arquivos enviados ficam persistidos nos diretórios `./data` e `./media`, e o container é configurado com `restart: unless-stopped`.
 
 ---
 
@@ -208,7 +225,6 @@ Na configuração, os arquivos de teste ficam separados em `sonar.tests` e exclu
 
 Os resultados da análise podem ser acompanhados diretamente no [painel do projeto no SonarQube Cloud](https://sonarcloud.io/dashboard?id=TIHeitorDS_potiguar-news) (vinculado à organização `tiheitords` / chave `TIHeitorDS_potiguar-news`), autenticado no GitHub Actions via secret `SONAR_TOKEN`.
 
-
 ---
 
 ## Integração Contínua (CI)
@@ -216,3 +232,14 @@ Os resultados da análise podem ser acompanhados diretamente no [painel do proje
 O pipeline de CI está definido em `.github/workflows/ci.yml` no GitHub Actions e roda automaticamente em `push` e `pull_request` para as branches `main` e `develop` (além de permitir disparo manual via `workflow_dispatch`), garantindo que todo código integrado passe pelas verificações antes de seguir para entrega na `main`.
 
 O workflow clona o repositório com histórico completo (`fetch-depth: 0`) para que o SonarQube consiga rastrear alterações por commit, prepara o Python 3.12 com as dependências do `requirements.txt` e executa em sequência: `pre-commit` com `pylint`, `pytest` gerando o `coverage.xml` e, por fim, o scan do SonarQube. Se qualquer etapa falhar, o workflow é interrompido imediatamente.
+
+---
+
+## Entrega Contínua (CD) com Docker na EC2
+
+Após a aprovação do job `ci` na branch `main` (via `push` ou `workflow_dispatch`), o job `cd` em `.github/workflows/ci.yml` executa o deploy containerizado no runner `self-hosted` da EC2:
+
+1. Sincroniza o código aprovado para `DEPLOY_DIR` (padrão: `$HOME/potiguar-news`), preservando `data/`, `media/` e `.env` (e migrando um eventual `db.sqlite3` legado para `data/db.sqlite3`).
+2. Gera o `.env` a partir dos secrets/variáveis do GitHub (`DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`).
+3. Encerra qualquer processo legado do servidor fora de container (caso exista).
+4. Constrói a nova imagem e sobe o container via `docker compose up -d --build --force-recreate --remove-orphans`, expondo na porta `APP_PORT` (padrão: `8000`), e remove imagens órfãs antigas. Como o container é gerenciado pelo daemon Docker com `restart: unless-stopped`, a nova versão permanece em execução após o término do pipeline e sobrevive a reinicializações da instância.

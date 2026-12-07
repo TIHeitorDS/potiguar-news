@@ -69,32 +69,23 @@ jobs:
       - name: Sync approved code to deploy directory
         run: |
           DEPLOY_DIR="${DEPLOY_DIR:-$HOME/potiguar-news}"
-          mkdir -p "$DEPLOY_DIR"
+          mkdir -p "$DEPLOY_DIR/data" "$DEPLOY_DIR/media"
           rsync -a --delete \
             --exclude='.git' \
             --exclude='.venv' \
+            --exclude='data' \
             --exclude='db.sqlite3' \
             --exclude='media' \
             --exclude='.env' \
             --exclude='server.log' \
             --exclude='server.pid' \
             ./ "$DEPLOY_DIR/"
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: "3.12"
-
-      - name: Install or update dependencies
-        run: |
-          DEPLOY_DIR="${DEPLOY_DIR:-$HOME/potiguar-news}"
-          if ! "$DEPLOY_DIR/.venv/bin/python" -c "import sys, pip; assert sys.version_info[:2] == (3, 12)" >/dev/null 2>&1; then
-            rm -rf "$DEPLOY_DIR/.venv"
-            python -m venv "$DEPLOY_DIR/.venv"
+          if [ -f "$DEPLOY_DIR/db.sqlite3" ] && [ ! -f "$DEPLOY_DIR/data/db.sqlite3" ]; then
+            cp -p "$DEPLOY_DIR/db.sqlite3" "$DEPLOY_DIR/data/db.sqlite3"
+            echo "Migrated existing db.sqlite3 into $DEPLOY_DIR/data/db.sqlite3."
           fi
-          "$DEPLOY_DIR/.venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r "$DEPLOY_DIR/requirements.txt"
 
-      - name: Apply application configuration and migrations
+      - name: Write application environment file
         env:
           DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
           DJANGO_DEBUG: ${{ vars.DJANGO_DEBUG }}
@@ -104,21 +95,15 @@ jobs:
           umask 077
           {
             if [ -n "$DJANGO_SECRET_KEY" ]; then
-              printf 'DJANGO_SECRET_KEY=%q\n' "$DJANGO_SECRET_KEY"
+              printf 'DJANGO_SECRET_KEY=%s\n' "$DJANGO_SECRET_KEY"
             fi
-            printf 'DJANGO_DEBUG=%q\n' "${DJANGO_DEBUG:-False}"
-            printf 'DJANGO_ALLOWED_HOSTS=%q\n' "${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,[::1]}"
+            printf 'DJANGO_DEBUG=%s\n' "${DJANGO_DEBUG:-False}"
+            printf 'DJANGO_ALLOWED_HOSTS=%s\n' "${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,[::1]}"
           } > "$DEPLOY_DIR/.env"
-          set -a
-          source "$DEPLOY_DIR/.env"
-          set +a
-          "$DEPLOY_DIR/.venv/bin/python" "$DEPLOY_DIR/manage.py" migrate --noinput
-          "$DEPLOY_DIR/.venv/bin/python" "$DEPLOY_DIR/manage.py" check
 
-      - name: Start or update application on EC2
+      - name: Stop legacy host server if running
         run: |
           DEPLOY_DIR="${DEPLOY_DIR:-$HOME/potiguar-news}"
-          APP_PORT="${APP_PORT:-8000}"
           if [ -f "$DEPLOY_DIR/server.pid" ]; then
             OLD_PID="$(cat "$DEPLOY_DIR/server.pid")"
             if kill -0 "$OLD_PID" 2>/dev/null; then
@@ -126,19 +111,12 @@ jobs:
             fi
             rm -f "$DEPLOY_DIR/server.pid"
           fi
-          pkill -f "[m]anage.py runserver" || true
-          sleep 2
+          pkill -f "$DEPLOY_DIR/.venv/bin/python" || true
+
+      - name: Build and deploy container with Docker Compose
+        run: |
+          DEPLOY_DIR="${DEPLOY_DIR:-$HOME/potiguar-news}"
+          export APP_PORT="${APP_PORT:-8000}"
           cd "$DEPLOY_DIR"
-          set -a
-          source "$DEPLOY_DIR/.env"
-          set +a
-          RUNNER_TRACKING_ID="" nohup "$DEPLOY_DIR/.venv/bin/python" manage.py runserver "0.0.0.0:${APP_PORT}" --noreload </dev/null >"$DEPLOY_DIR/server.log" 2>&1 &
-          NEW_PID=$!
-          echo "$NEW_PID" > "$DEPLOY_DIR/server.pid"
-          sleep 2
-          if ! kill -0 "$NEW_PID" 2>/dev/null; then
-            echo "Failed to start application. Last log lines:"
-            tail -n 30 "$DEPLOY_DIR/server.log"
-            exit 1
-          fi
-          echo "Application started (PID: $NEW_PID, port: $APP_PORT)."
+          docker compose up -d --build --force-recreate --remove-orphans
+          docker image prune -f >/dev/null 2>&1 || true

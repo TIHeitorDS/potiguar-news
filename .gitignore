@@ -54,3 +54,7 @@ drf_example
 
 # Media uploads
 media/
+
+# Environment and container data
+.env
+data/
