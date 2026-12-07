@@ -80,11 +80,17 @@ jobs:
             --exclude='server.pid' \
             ./ "$DEPLOY_DIR/"
 
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
       - name: Install or update dependencies
         run: |
           DEPLOY_DIR="${DEPLOY_DIR:-$HOME/potiguar-news}"
-          if [ ! -d "$DEPLOY_DIR/.venv" ]; then
-            python3 -m venv "$DEPLOY_DIR/.venv"
+          if ! "$DEPLOY_DIR/.venv/bin/python" -c "import sys, pip; assert sys.version_info[:2] == (3, 12)" >/dev/null 2>&1; then
+            rm -rf "$DEPLOY_DIR/.venv"
+            python -m venv "$DEPLOY_DIR/.venv"
           fi
           "$DEPLOY_DIR/.venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r "$DEPLOY_DIR/requirements.txt"
 
