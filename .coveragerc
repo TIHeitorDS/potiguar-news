@@ -1,0 +1,9 @@
+[run]
+source = .
+relative_files = True
+omit =
+    .venv/*
+    venv/*
+    */migrations/*
+    */tests.py
+    */conftest.py

@@ -65,6 +65,14 @@ python manage.py migrate
 python manage.py runserver
 ```
 
+### Variáveis de ambiente
+
+| Variável                | Padrão                      | Descrição                                                                 |
+| :---------------------- | :-------------------------- | :------------------------------------------------------------------------ |
+| `DJANGO_SECRET_KEY`     | chave aleatória por execução | Defina um valor fixo e secreto em produção (nunca versionar)              |
+| `DJANGO_DEBUG`          | `False`                     | Use `DJANGO_DEBUG=True` apenas em desenvolvimento local                   |
+| `DJANGO_ALLOWED_HOSTS`  | `localhost,127.0.0.1,[::1]` | Lista separada por vírgulas dos hosts permitidos (ex.: IP do servidor)    |
+
 ---
 
 ## Model `News`
