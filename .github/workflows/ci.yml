@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD
 
 on:
   push:
@@ -16,7 +16,7 @@ permissions:
 jobs:
   ci:
     name: Quality, Tests and SonarQube
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
 
     steps:
       - name: Checkout repository
@@ -47,3 +47,91 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           # SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+  cd:
+    name: Deploy to EC2
+    needs: ci
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    env:
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+      APP_PORT: ${{ vars.APP_PORT }}
+
+    steps:
+      - name: Checkout approved repository version
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Sync approved code to deploy directory
+        run: |
+          DEPLOY_DIR="${DEPLOY_DIR:-$HOME/potiguar-news}"
+          mkdir -p "$DEPLOY_DIR"
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='.venv' \
+            --exclude='db.sqlite3' \
+            --exclude='media' \
+            --exclude='.env' \
+            --exclude='server.log' \
+            --exclude='server.pid' \
+            ./ "$DEPLOY_DIR/"
+
+      - name: Install or update dependencies
+        run: |
+          DEPLOY_DIR="${DEPLOY_DIR:-$HOME/potiguar-news}"
+          if [ ! -d "$DEPLOY_DIR/.venv" ]; then
+            python3 -m venv "$DEPLOY_DIR/.venv"
+          fi
+          "$DEPLOY_DIR/.venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r "$DEPLOY_DIR/requirements.txt"
+
+      - name: Apply application configuration and migrations
+        env:
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          DJANGO_DEBUG: ${{ vars.DJANGO_DEBUG }}
+          DJANGO_ALLOWED_HOSTS: ${{ vars.DJANGO_ALLOWED_HOSTS }}
+        run: |
+          DEPLOY_DIR="${DEPLOY_DIR:-$HOME/potiguar-news}"
+          umask 077
+          {
+            if [ -n "$DJANGO_SECRET_KEY" ]; then
+              printf 'DJANGO_SECRET_KEY=%q\n' "$DJANGO_SECRET_KEY"
+            fi
+            printf 'DJANGO_DEBUG=%q\n' "${DJANGO_DEBUG:-False}"
+            printf 'DJANGO_ALLOWED_HOSTS=%q\n' "${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,[::1]}"
+          } > "$DEPLOY_DIR/.env"
+          set -a
+          source "$DEPLOY_DIR/.env"
+          set +a
+          "$DEPLOY_DIR/.venv/bin/python" "$DEPLOY_DIR/manage.py" migrate --noinput
+          "$DEPLOY_DIR/.venv/bin/python" "$DEPLOY_DIR/manage.py" check
+
+      - name: Start or update application on EC2
+        run: |
+          DEPLOY_DIR="${DEPLOY_DIR:-$HOME/potiguar-news}"
+          APP_PORT="${APP_PORT:-8000}"
+          if [ -f "$DEPLOY_DIR/server.pid" ]; then
+            OLD_PID="$(cat "$DEPLOY_DIR/server.pid")"
+            if kill -0 "$OLD_PID" 2>/dev/null; then
+              kill "$OLD_PID" || true
+            fi
+            rm -f "$DEPLOY_DIR/server.pid"
+          fi
+          pkill -f "[m]anage.py runserver" || true
+          sleep 2
+          cd "$DEPLOY_DIR"
+          set -a
+          source "$DEPLOY_DIR/.env"
+          set +a
+          RUNNER_TRACKING_ID="" nohup "$DEPLOY_DIR/.venv/bin/python" manage.py runserver "0.0.0.0:${APP_PORT}" --noreload </dev/null >"$DEPLOY_DIR/server.log" 2>&1 &
+          NEW_PID=$!
+          echo "$NEW_PID" > "$DEPLOY_DIR/server.pid"
+          sleep 2
+          if ! kill -0 "$NEW_PID" 2>/dev/null; then
+            echo "Failed to start application. Last log lines:"
+            tail -n 30 "$DEPLOY_DIR/server.log"
+            exit 1
+          fi
+          echo "Application started (PID: $NEW_PID, port: $APP_PORT)."
