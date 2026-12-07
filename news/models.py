@@ -15,4 +15,4 @@ class News(models.Model):
         ordering = ["-published_at"]
 
     def __str__(self):
-        return self.title
+        return self.subtitle
