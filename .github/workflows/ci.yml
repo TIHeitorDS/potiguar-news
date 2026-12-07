@@ -118,5 +118,5 @@ jobs:
           DEPLOY_DIR="${DEPLOY_DIR:-$HOME/potiguar-news}"
           export APP_PORT="${APP_PORT:-8000}"
           cd "$DEPLOY_DIR"
-          docker compose up -d --build --force-recreate --remove-orphans
-          docker image prune -f >/dev/null 2>&1 || true
+          sudo env "APP_PORT=$APP_PORT" docker compose up -d --build --force-recreate --remove-orphans
+          sudo docker image prune -f >/dev/null 2>&1 || true
