@@ -8,6 +8,17 @@
 
 Esta API disponibiliza as operações CRUD (criação, leitura, atualização e remoção) de notícias, incluindo suporte opcional a upload de imagens e documentação interativa via Swagger.
 
+Projeto final da disciplina de Manutenção de Software (UFERSA, Pau dos Ferros), ministrada pelo professor José Ferdinandy Silva Chagas.
+
+## Integrantes
+
+| Nome                        | Matrícula  |
+| :-------------------------- | :--------- |
+| Allyson da Silva Felix      | 2023011215 |
+| Jhoan Fernandes de Oliveira | 2026010086 |
+| Heitor Claudino Dantas      | 2026022672 |
+| Luis Felipe Lima Tomaz      | 2022010487 |
+
 ---
 
 ## Como Executar o Projeto Localmente
@@ -80,10 +91,13 @@ python manage.py runserver
 # 1. Criar arquivo de variáveis de ambiente local
 cp .env.example .env
 
-# 2. Construir a imagem e subir o container em segundo plano
+# 2. Criar as pastas de dados (se o Docker as criar, ficam com o root e a aplicação não sobe)
+mkdir -p data media
+
+# 3. Construir a imagem e subir o container em segundo plano
 docker compose up -d --build
 
-# 3. Acompanhar status e logs
+# 4. Acompanhar status e logs
 docker compose ps
 docker compose logs -f web
 ```
@@ -219,9 +233,9 @@ pre-commit run --all-files
 
 ## SonarQube
 
-O projeto usa o SonarQube Cloud (`sonarcloud.io`, configurado em `sonar-project.properties`) para inspeção contínua de bugs, vulnerabilidades e code smells. A escolha pelo SonarQube Cloud se deu por integrar diretamente com o GitHub Actions sem exigir servidor próprio, mantendo a opção de apontar para um SonarQube Server apenas definindo a variável `SONAR_HOST_URL`.
+O projeto usa o SonarQube Cloud (`sonarcloud.io`, configurado em `sonar-project.properties`) para inspeção contínua de bugs, vulnerabilidades e code smells. A escolha pelo SonarQube Cloud se deu por integrar diretamente com o GitHub Actions sem exigir servidor próprio. Para usar um SonarQube Server, é preciso descomentar a linha `SONAR_HOST_URL` no workflow, cadastrar o secret correspondente e ajustar o `sonar-project.properties`.
 
-Na configuração, os arquivos de teste ficam separados em `sonar.tests` e excluídos de `sonar.sources` junto com `migrations` e `.venv`, evitando que o scanner indexe o mesmo arquivo duas vezes ou avalie código gerado automaticamente. O `coverage.xml` gerado pelo `pytest-cov` alimenta a métrica de cobertura no painel, e `sonar.qualitygate.wait=true` faz a análise aguardar o resultado do Quality Gate para barrar o pipeline caso a qualidade caia.
+Na configuração, `sonar.exclusions` deixa de fora as migrações e os ambientes virtuais, para o scanner não avaliar código gerado automaticamente ou de terceiros. O `coverage.xml` gerado pelo `pytest-cov` alimenta a métrica de cobertura no painel, e `sonar.qualitygate.wait=true` faz a análise aguardar o resultado do Quality Gate para barrar o pipeline caso a qualidade caia.
 
 Os resultados da análise podem ser acompanhados diretamente no [painel do projeto no SonarQube Cloud](https://sonarcloud.io/dashboard?id=TIHeitorDS_potiguar-news) (vinculado à organização `tiheitords` / chave `TIHeitorDS_potiguar-news`), autenticado no GitHub Actions via secret `SONAR_TOKEN`.
 
@@ -229,7 +243,7 @@ Os resultados da análise podem ser acompanhados diretamente no [painel do proje
 
 ## Integração Contínua (CI)
 
-O pipeline de CI está definido em `.github/workflows/ci.yml` no GitHub Actions e roda automaticamente em `push` e `pull_request` para as branches `main` e `develop` (além de permitir disparo manual via `workflow_dispatch`), garantindo que todo código integrado passe pelas verificações antes de seguir para entrega na `main`.
+O pipeline de CI é o job `ci` de `.github/workflows/ci.yml`. Ele roda automaticamente em `push` e `pull_request` para a branch `main`, aceita disparo manual (`workflow_dispatch`) e chamada por outro workflow (`workflow_call`). É executado na infraestrutura do GitHub (`ubuntu-latest`); apenas o deploy usa o runner `self-hosted`.
 
 O workflow clona o repositório com histórico completo (`fetch-depth: 0`) para que o SonarQube consiga rastrear alterações por commit, prepara o Python 3.12 com as dependências do `requirements.txt` e executa em sequência: `pre-commit` com `pylint`, `pytest` gerando o `coverage.xml` e, por fim, o scan do SonarQube. Se qualquer etapa falhar, o workflow é interrompido imediatamente.
 
@@ -237,9 +251,29 @@ O workflow clona o repositório com histórico completo (`fetch-depth: 0`) para 
 
 ## Entrega Contínua (CD) com Docker na EC2
 
+### Pré-requisitos
+
+- Servidor Linux com Docker, plugin Docker Compose, `rsync` e um GitHub Actions Runner `self-hosted` registrado no repositório.
+- Usuário do runner com UID 1000 (o mesmo do usuário do container) e permissão para executar o Docker via `sudo` sem senha.
+- Porta da aplicação liberada no firewall ou Security Group.
+
+Configurações em _Settings > Secrets and variables > Actions_:
+
+| Nome                   | Tipo     | Uso                                                      |
+| :--------------------- | :------- | :------------------------------------------------------- |
+| `SONAR_TOKEN`          | Secret   | Autenticação no SonarQube Cloud                          |
+| `DJANGO_SECRET_KEY`    | Secret   | Chave secreta do Django em produção                      |
+| `DEPLOY_DIR`           | Variable | Diretório de implantação                                 |
+| `APP_PORT`             | Variable | Porta publicada (padrão: `8000`)                         |
+| `DJANGO_DEBUG`         | Variable | Modo de depuração (padrão: `False`)                      |
+| `DJANGO_ALLOWED_HOSTS` | Variable | IP ou domínio do servidor, mais `localhost`              |
+
+### Etapas do deploy
+
 Após a aprovação do job `ci` na branch `main` (via `push` ou `workflow_dispatch`), o job `cd` em `.github/workflows/ci.yml` executa o deploy containerizado no runner `self-hosted` da EC2:
 
 1. Sincroniza o código aprovado para `DEPLOY_DIR` (padrão: `$HOME/potiguar-news`), preservando `data/`, `media/` e `.env` (e migrando um eventual `db.sqlite3` legado para `data/db.sqlite3`).
 2. Gera o `.env` a partir dos secrets/variáveis do GitHub (`DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`).
 3. Encerra qualquer processo legado do servidor fora de container (caso exista).
 4. Constrói a nova imagem e sobe o container via `docker compose up -d --build --force-recreate --remove-orphans`, expondo na porta `APP_PORT` (padrão: `8000`), e remove imagens órfãs antigas. Como o container é gerenciado pelo daemon Docker com `restart: unless-stopped`, a nova versão permanece em execução após o término do pipeline e sobrevive a reinicializações da instância.
+5. Verifica a aplicação com uma requisição a `http://localhost:APP_PORT/news/`; se ela não responder com sucesso, o job falha. Por isso, `DJANGO_ALLOWED_HOSTS` precisa incluir `localhost`.

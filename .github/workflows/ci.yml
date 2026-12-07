@@ -16,7 +16,7 @@ permissions:
 jobs:
   ci:
     name: Quality, Tests and SonarQube
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
@@ -120,3 +120,6 @@ jobs:
           cd "$DEPLOY_DIR"
           sudo env "APP_PORT=$APP_PORT" docker compose up -d --build --force-recreate --remove-orphans
           sudo docker image prune -f >/dev/null 2>&1 || true
+
+      - name: Verify application after deploy
+        run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "http://localhost:${APP_PORT:-8000}/news/"
